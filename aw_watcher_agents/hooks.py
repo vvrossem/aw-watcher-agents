@@ -1,5 +1,6 @@
-"""Claude Code hooks to agent turns: Claude Code runs `aw-watcher-agents hook` on each event, with
-the event's JSON on stdin (https://code.claude.com/docs/en/hooks.md). A turn opens on
+"""Agent hooks to agent turns: Claude Code, or GitHub Copilot, runs `aw-watcher-agents hook` on each
+event, with the event's JSON on stdin (https://code.claude.com/docs/en/hooks.md; Copilot sends the
+same fields for the same event names). A turn opens on
 UserPromptSubmit and is written to the bucket on Stop; a subagent's run is written on SubagentStop.
 
 Hooks give no time and no event when you interrupt a turn: the time is the hook's own, and an
@@ -20,7 +21,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, List, Optional
 
-AGENT = "claude-code"
+CLAUDE_CODE = "claude-code"
+COPILOT = "github-copilot"
 AGENT_TOOLS = ("Agent", "Task")  # the tool that starts a subagent, under its new and old name
 DESCRIPTION_AGE = dt.timedelta(seconds=10)  # an Agent call's description, waiting for its subagent to start
 LEFTOVER_AGE = 7 * 86400  # seconds after which a session's files are swept: it ended without SessionEnd
@@ -31,6 +33,7 @@ class Settings:
     prompt_mode: str = "full"  # full, truncate, hash or none
     prompt_chars: int = 200
     max_gap: dt.timedelta = dt.timedelta(minutes=30)
+    agent: str = CLAUDE_CODE
 
 
 def state_dir() -> str:
@@ -219,7 +222,7 @@ def handle(hook: dict, now: dt.datetime, settings: Settings, write: Callable[[Li
         if own and hook.get("transcript_path"):
             state["transcript"] = hook["transcript_path"]
         cwd = hook.get("cwd") or ""
-        base = {"agent": AGENT, "session_id": session_id, "cwd": cwd, "project": os.path.basename(cwd.rstrip("/"))}
+        base = {"agent": settings.agent, "session_id": session_id, "cwd": cwd, "project": os.path.basename(cwd.rstrip("/"))}
         stopped_at = state.get("stopped_at")
         if (name in ("PreToolUse", "SubagentStart") and own and not turn and stopped_at
                 and now > dt.datetime.fromisoformat(stopped_at)):

@@ -258,8 +258,23 @@ def test_install_adds_the_hooks_and_keeps_the_others():
     assert new["model"] == "x"
     assert [h["command"] for g in new["hooks"]["Stop"] for h in g["hooks"]] == [
         "notify-send done", "/new/aw-watcher-agents hook"]
-    assert set(new["hooks"]) == set(cli.EVENTS)
-    background = [name for name in cli.EVENTS if new["hooks"][name][-1]["hooks"][0].get("async")]
+    assert set(new["hooks"]) == set(cli.CLAUDE_EVENTS)
+    background = [name for name in cli.CLAUDE_EVENTS if new["hooks"][name][-1]["hooks"][0].get("async")]
     assert background == list(cli.BACKGROUND)
     assert [(g.get("matcher"), g["hooks"][0].get("async", False)) for g in new["hooks"]["PreToolUse"]] == [
         ("^(Agent|Task)$", False), ("^(?!(Agent|Task)$)", True)]
+
+
+def test_a_copilot_turn_is_labelled_as_copilot(run):
+    settings = hooks.Settings(agent="github-copilot")
+    out = run(("09:00", "UserPromptSubmit", {"prompt": "reply ok"}), ("09:01", "Stop", {"stop_reason": "end_turn"}),
+              settings=settings)
+    assert [summary(e) for e in out] == [("09:00", "09:01", "human", "completed")]
+    assert out[0]["data"]["agent"] == "github-copilot"
+
+
+def test_install_copilot_writes_its_own_hook_file():
+    a = cli.parser().parse_args(["install", "copilot"])
+    new = cli.copilot_hooks(cli.hook_command(a))
+    assert set(new["hooks"]) == set(cli.COPILOT_EVENTS)
+    assert new["hooks"]["Stop"][0]["command"].split()[1:] == ["hook", "--agent", "github-copilot", "||", "true"]

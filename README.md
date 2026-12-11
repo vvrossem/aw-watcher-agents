@@ -4,31 +4,38 @@ An [ActivityWatch](https://activitywatch.net/) watcher for AI coding agents. Act
 sees the window in front of you; this records what your agents do, one event per turn, even when
 several run at once or you're away.
 
-It works with [Claude Code](https://claude.com/claude-code) through its
-[hooks](https://code.claude.com/docs/en/hooks.md). Nothing runs in the background.
-
-GitHub Copilot in VS Code is also supported by polling the session event stream in
-`~/.copilot/session-state`. Run `aw-watcher-agents copilot` continuously, or add
-`aw-watcher-agents` as an aw-qt module. With no subcommand, `aw-watcher-agents` starts
-the Copilot poller. Claude Code continues to use its hooks.
-
-The poller reads persisted `events.jsonl` files. It uses `session.idle` and
-`session.task_complete` when available, and `user.message` boundaries for turns otherwise.
+It works with [Claude Code](https://claude.com/claude-code) and GitHub Copilot's agent (VS Code
+or CLI) through their hooks ([Claude Code](https://code.claude.com/docs/en/hooks.md),
+[Copilot](https://code.visualstudio.com/docs/agent-customization/hooks)). Nothing runs in the
+background.
 
 ## Install
 
 ```sh
 pipx install git+ssh://git@github.com/vvrossem/aw-watcher-agents.git
-aw-watcher-agents install --write
+aw-watcher-agents install
 ```
 
 ```console
 # hooks written to /home/you/.claude/settings.json (backup in /home/you/.claude/settings.json.bak)
 ```
 
-Without `--write`, `install` only prints the hooks, for you to check. Your other settings and hooks
-stay as they are. From then on, every Claude Code session is recorded: CLI, VS Code, `claude -p`
-and subagents. `aw-watcher-agents --help` lists the other options (aw-server host and port).
+Your other settings and hooks stay as they are. From then on, every Claude Code session is recorded:
+CLI, VS Code, `claude -p` and subagents. `--dry-run` prints the hooks without writing them, and
+`aw-watcher-agents --help` lists the other options (aw-server host and port).
+
+For GitHub Copilot, add `copilot`:
+
+```sh
+aw-watcher-agents install copilot
+```
+
+```console
+# hooks written to /home/you/.copilot/hooks/aw-watcher-agents.json
+```
+
+Its turns carry `"agent": "github-copilot"`. Only the prompt, tool, stop and session-end hooks are
+installed, so its turns have no `waiting` and no subagent runs.
 
 ## What you get
 
